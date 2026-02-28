@@ -1,0 +1,15 @@
+# Binary
+plex-for-photos
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+
+# Thumbnails cache
+thumbnails/
+
+# IDE
+.idea/
+.vscode/
+*.swp

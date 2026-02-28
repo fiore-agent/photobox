@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plex for Photos</title>
+    <style>
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --accent: #e5a00d;
+            --border: #333333;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo svg {
+            width: 32px;
+            height: 32px;
+            fill: var(--accent);
+        }
+
+        .logo h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .stats {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        main {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .date-group {
+            margin-bottom: 2rem;
+        }
+
+        .date-header {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 4px;
+        }
+
+        @media (min-width: 768px) {
+            .photo-grid {
+                grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            }
+        }
+
+        @media (min-width: 1200px) {
+            .photo-grid {
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            }
+        }
+
+        .photo-item {
+            aspect-ratio: 1;
+            overflow: hidden;
+            background: var(--bg-tertiary);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .photo-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.2s ease;
+        }
+
+        .photo-item:hover img {
+            transform: scale(1.05);
+        }
+
+        .photo-item:hover .photo-overlay {
+            opacity: 1;
+        }
+
+        .photo-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 0.5rem;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .photo-overlay span {
+            font-size: 0.75rem;
+            color: white;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+
+        /* Lightbox */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .lightbox.active {
+            display: flex;
+        }
+
+        .lightbox-content {
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+
+        .lightbox-content img {
+            max-width: 90vw;
+            max-height: 90vh;
+            object-fit: contain;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: var(--bg-tertiary);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+        }
+
+        .lightbox-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 1rem;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            color: white;
+        }
+
+        .lightbox-info h3 {
+            margin-bottom: 0.25rem;
+        }
+
+        .lightbox-info p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--bg-tertiary);
+            border: none;
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .lightbox-nav:hover {
+            opacity: 1;
+        }
+
+        .lightbox-nav.prev {
+            left: 1rem;
+        }
+
+        .lightbox-nav.next {
+            right: 1rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state h2 {
+            margin-bottom: 1rem;
+        }
+
+        .empty-state code {
+            background: var(--bg-tertiary);
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v8l4-4 3 3 5-5 4 4V6H4zm0 10v2h16v-2H4z"/>
+                <circle cx="8" cy="9" r="2"/>
+            </svg>
+            <h1>Plex for Photos</h1>
+        </div>
+        <div class="stats" id="stats">Loading...</div>
+    </header>
+
+    <main id="gallery">
+        <div class="loading">Loading photos...</div>
+    </main>
+
+    <div class="lightbox" id="lightbox">
+        <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+        <button class="lightbox-nav prev" onclick="prevPhoto()">&#8249;</button>
+        <div class="lightbox-content">
+            <img id="lightbox-img" src="" alt="">
+            <div class="lightbox-info">
+                <h3 id="lightbox-title"></h3>
+                <p id="lightbox-meta"></p>
+            </div>
+        </div>
+        <button class="lightbox-nav next" onclick="nextPhoto()">&#8250;</button>
+    </div>
+
+    <script>
+        let allPhotos = [];
+        let currentIndex = 0;
+
+        async function loadPhotos() {
+            try {
+                const response = await fetch('/api/photos');
+                const dateGroups = await response.json();
+
+                // Flatten for lightbox navigation
+                allPhotos = dateGroups.flatMap(g => g.photos);
+
+                const statsResponse = await fetch('/api/stats');
+                const stats = await statsResponse.json();
+                document.getElementById('stats').textContent = `${stats.totalPhotos} photos`;
+
+                renderGallery(dateGroups);
+            } catch (err) {
+                console.error('Failed to load photos:', err);
+                document.getElementById('gallery').innerHTML = `
+                    <div class="empty-state">
+                        <h2>No photos yet</h2>
+                        <p>Scan a folder to get started:</p>
+                        <code>plex-for-photos scan ~/Pictures</code>
+                    </div>
+                `;
+            }
+        }
+
+        function renderGallery(dateGroups) {
+            const gallery = document.getElementById('gallery');
+            
+            if (!dateGroups || dateGroups.length === 0) {
+                gallery.innerHTML = `
+                    <div class="empty-state">
+                        <h2>No photos yet</h2>
+                        <p>Scan a folder to get started:</p>
+                        <code>plex-for-photos scan ~/Pictures</code>
+                    </div>
+                `;
+                return;
+            }
+
+            gallery.innerHTML = dateGroups.map(group => `
+                <div class="date-group">
+                    <h2 class="date-header">${formatDate(group.date)}</h2>
+                    <div class="photo-grid">
+                        ${group.photos.map((photo, idx) => `
+                            <div class="photo-item" onclick="openLightbox(${allPhotos.findIndex(p => p.id === photo.id)})">
+                                <img src="${photo.thumbUrl}" alt="${photo.filename}" loading="lazy">
+                                <div class="photo-overlay">
+                                    <span>${photo.filename}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            return date.toLocaleDateString('en-US', options);
+        }
+
+        function openLightbox(index) {
+            currentIndex = index;
+            const photo = allPhotos[index];
+            
+            document.getElementById('lightbox-img').src = photo.photoUrl;
+            document.getElementById('lightbox-title').textContent = photo.filename;
+            
+            let meta = [];
+            if (photo.takenAt) {
+                const date = new Date(photo.takenAt);
+                meta.push(date.toLocaleString());
+            }
+            if (photo.cameraModel) meta.push(photo.cameraModel);
+            if (photo.width && photo.height) meta.push(`${photo.width} × ${photo.height}`);
+            document.getElementById('lightbox-meta').textContent = meta.join(' • ');
+            
+            document.getElementById('lightbox').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        function nextPhoto() {
+            if (currentIndex < allPhotos.length - 1) {
+                openLightbox(currentIndex + 1);
+            }
+        }
+
+        function prevPhoto() {
+            if (currentIndex > 0) {
+                openLightbox(currentIndex - 1);
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('lightbox').classList.contains('active')) return;
+            
+            if (e.key === 'Escape') closeLightbox();
+            if (e.key === 'ArrowRight') nextPhoto();
+            if (e.key === 'ArrowLeft') prevPhoto();
+        });
+
+        // Close lightbox on backdrop click
+        document.getElementById('lightbox').addEventListener('click', (e) => {
+            if (e.target.id === 'lightbox') closeLightbox();
+        });
+
+        // Load photos on page load
+        loadPhotos();
+    </script>
+</body>
+</html>
